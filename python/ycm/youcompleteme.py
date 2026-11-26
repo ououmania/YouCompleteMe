@@ -859,6 +859,10 @@ class YouCompleteMe:
     def _cancel_on_sigint( sig, frame ):
       raise KeyboardInterrupt
 
+    # Unblocking SIGINT must not cover Vim script calls: they run synchronously
+    # and a pending interrupt surfaces as KeyboardInterrupt from vim.eval() in
+    # the autocommands they trigger.
+    cancelled = False
     old_handler = signal.signal( signal.SIGINT, _cancel_on_sigint )
     old_mask = signal.pthread_sigmask( signal.SIG_UNBLOCK, { signal.SIGINT } )
     try:
@@ -873,22 +877,12 @@ class YouCompleteMe:
           if r:
             data = os.read( tty_fd, 64 )
             if b'\x03' in data:
-              BaseRequest.PostDataToHandlerAsync( BuildRequestData(),
-                                                  'cancel_last_command' )
-              vim.command( 'redraw' )
-              vim.command( "echo ''" )
+              cancelled = True
               break
         else:
           time.sleep( 0.05 )
-      else:
-        request.RunPostCommandActionsIfNeeded(
-          modifiers,
-          self._user_options[ 'goto_buffer_command' ] )
     except KeyboardInterrupt:
-      BaseRequest.PostDataToHandlerAsync( BuildRequestData(),
-                                          'cancel_last_command' )
-      vim.command( 'redraw' )
-      vim.command( "echo ''" )
+      cancelled = True
     finally:
       if tty_fd >= 0:
         try:
@@ -897,6 +891,16 @@ class YouCompleteMe:
           pass
       signal.pthread_sigmask( signal.SIG_SETMASK, old_mask )
       signal.signal( signal.SIGINT, old_handler )
+
+    if cancelled:
+      BaseRequest.PostDataToHandlerAsync( BuildRequestData(),
+                                          'cancel_last_command' )
+      vim.command( 'redraw' )
+      vim.command( "echo ''" )
+    else:
+      request.RunPostCommandActionsIfNeeded(
+        modifiers,
+        self._user_options[ 'goto_buffer_command' ] )
 
 
   def GetCommandResponse( self, arguments ):
