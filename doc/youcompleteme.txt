@@ -4095,13 +4095,33 @@ Default: '[]'
 -------------------------------------------------------------------------------
 The *g:ycm_reuse_project_ycmd_server* option
 
-When enabled, YCM reuses the ycmd server across Vim sessions for projects that
-have a compilation database ('compile_commands.json'). The server is identified
-by the compilation database directory and is not shut down when Vim exits; the
-next Vim instance opened for the same project reconnects to it.
+When enabled, YCM keeps the ycmd server (and its clangd child) alive across
+Vim sessions, and reconnects to it when the same project is opened again. The
+server is identified by a project root, found by walking up from the current
+buffer's directory:
 
-Without a compilation database (for example a directory of loose files), this
-option has no effect and the server is shut down on exit as usual.
+  1. The first directory containing a '.ycm_project.json' marker wins
+     immediately, even when a compilation database was seen closer to the
+     buffer.
+  2. Otherwise the first directory containing 'compile_commands.json' is used.
+     Symlinks are resolved in this step: a link from the source tree into an
+     out-of-source build directory does not create a second project for the
+     same database. Genuinely distinct databases (separate debug/release build
+     directories, separate worktrees) still get separate roots and servers.
+
+A '.ycm_project.json' marker may set 'compilation_database' to a directory or
+to a 'compile_commands.json' file; relative paths resolve against the marker
+directory. It is passed to clangd as '--compile-commands-dir' and only selects
+which compilation flags are used: it does not change the project root, and as
+a single value it cannot switch between build configurations. Give separate
+build directories separate roots instead.
+
+Connection info and logs live in '~/.cache/ycmd/<project-root>/'. Up to
+'g:ycm_reuse_max_project_servers' (default 5) project servers are kept; the
+:YcmDebugInfo 'projects' subcommand lists the active ones.
+
+Without any marker or compilation database this option has no effect and the
+server is shut down on exit as usual.
 
 Default: '0'
 >

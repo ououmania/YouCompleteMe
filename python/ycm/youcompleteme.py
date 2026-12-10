@@ -142,9 +142,13 @@ def _FindProjectRoot( filepath = None ):
   while True:
     if os.path.isfile( os.path.join( directory, YCM_PROJECT_MARKER ) ):
       return directory
-    if compdb_fallback is None and os.path.isfile(
-        os.path.join( directory, 'compile_commands.json' ) ):
-      compdb_fallback = directory
+    compdb = os.path.join( directory, 'compile_commands.json' )
+    if compdb_fallback is None and os.path.isfile( compdb ):
+      # Symlinked compilation databases (e.g. a link into the build directory
+      # from the source tree) must not create a second project for the same
+      # database. Only the fallback is normalized: the walk still needs the
+      # original chain to find a marker in a parent directory.
+      compdb_fallback = os.path.dirname( os.path.realpath( compdb ) )
     parent = os.path.dirname( directory )
     if parent == directory:
       return compdb_fallback

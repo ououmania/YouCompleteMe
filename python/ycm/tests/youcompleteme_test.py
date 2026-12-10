@@ -1437,6 +1437,30 @@ class CompilationDatabaseTest( TestCase ):
     assert_that( _FindProjectRoot( source ),
                  equal_to( project_root ) )
 
+  def test_FindProjectRoot_CompdbSymlink( self ):
+    build_dir = self._MakeCompdb( 'proj/build' )
+    os.symlink( os.path.join( build_dir, 'compile_commands.json' ),
+                os.path.join( self._tmp, 'proj', 'compile_commands.json' ) )
+    source = os.path.join( self._tmp, 'proj', 'src', 'main.cpp' )
+    os.makedirs( os.path.dirname( source ), exist_ok = True )
+    Path( source ).touch()
+    expected = os.path.realpath( build_dir )
+
+    assert_that( _FindProjectRoot( source ), equal_to( expected ) )
+    assert_that( _FindProjectRoot(
+        os.path.join( build_dir, 'other.cpp' ) ), equal_to( expected ) )
+
+  def test_FindProjectRoot_DistinctCompdb( self ):
+    debug_dir = self._MakeCompdb( 'proj/build/debug' )
+    release_dir = self._MakeCompdb( 'proj/build/release' )
+    for directory in ( debug_dir, release_dir ):
+      Path( directory, 'main.cpp' ).touch()
+
+    assert_that( _FindProjectRoot( os.path.join( debug_dir, 'main.cpp' ) ),
+                 equal_to( os.path.realpath( debug_dir ) ) )
+    assert_that( _FindProjectRoot( os.path.join( release_dir, 'main.cpp' ) ),
+                 equal_to( os.path.realpath( release_dir ) ) )
+
   def test_FindProjectRoot_NoneFound( self ):
     assert_that( _FindProjectRoot( self._tmp ),
                  equal_to( None ) )

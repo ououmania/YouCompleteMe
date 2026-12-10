@@ -31,13 +31,13 @@ vim 侧维护**多个 ycmd 连接**，按 compilation database 目录路由。
 ### 3.1 数据结构
 
 ```python
-# 项目根（.ycm_project.json 或 compile_commands.json 所在目录）→ 该项目的 ycmd 连接信息
+# 项目根（.ycm_project.json 所在目录，或 compile_commands.json 真实所在目录）→ 该项目的 ycmd 连接信息
 self._ycmd_servers = {
     '<project_root>': ConnectionInfo( port, hmac_secret, pid, stdout, stderr ),
 }
 ```
 
-- key 用 `_FindProjectRoot()` 返回的项目根：沿父目录链**先找 `.ycm_project.json`**（工程标记文件），找不到再回退到 `compile_commands.json` 目录。
+- key 用 `_FindProjectRoot()` 返回的项目根：沿父目录链**先找 `.ycm_project.json`**（工程标记文件），找不到再回退到 `compile_commands.json` 目录。回退时对该文件做 `realpath` 解析，取真实文件所在目录作为根：源码目录里指向构建目录的软链与构建目录本身收敛成同一个项目，避免同一份数据库起两个 ycmd；不同构建目录（debug/release）、不同 worktree 的真实数据库仍各自成项目。仅归一化 fallback，向上找 marker 仍沿原目录链。
 - `.ycm_project.json` 可配 `compilation_database`（目录，或 compile_commands.json 文件路径，相对 marker 目录解析）：
   客户端归一成绝对目录后作为 `clangd_compilation_database_dir` 传给 ycmd，clangd 启动加
   `--compile-commands-dir=<目录>`，显式指定用哪份 compile_commands.json（不配置则不传、clangd 自动发现）。

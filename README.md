@@ -3829,6 +3829,38 @@ let g:ycm_gopls_args = []
 ```
 
 
+### The `g:ycm_reuse_project_ycmd_server` option
+
+When enabled, YCM keeps the ycmd server (and its clangd child) alive across Vim
+sessions and reconnects to it for the same project. The server is identified by
+a project root, found by walking up from the current buffer's directory:
+
+1. The first directory containing a `.ycm_project.json` marker wins immediately,
+   even when a compilation database was seen closer to the buffer.
+2. Otherwise the first directory containing `compile_commands.json` is used.
+   Symlinks are resolved in this step, so a link from the source tree into an
+   out-of-source build directory does not create a second project for the same
+   database. Genuinely distinct databases (separate debug/release build
+   directories, separate worktrees) still get separate roots and servers.
+
+A `.ycm_project.json` marker may set `compilation_database` to a directory or to
+a `compile_commands.json` file; relative paths resolve against the marker
+directory. This is passed to clangd as `--compile-commands-dir` and only selects
+which compilation flags are used: it does not change the project root, and as a
+single value it cannot switch between build configurations. Give separate build
+directories separate roots instead.
+
+Connection info and logs live in `~/.cache/ycmd/<project-root>/`. Up to
+`g:ycm_reuse_max_project_servers` (default 5) project servers are kept. Without
+any marker or compilation database this option has no effect.
+
+Default: `0`
+
+```viml
+let g:ycm_reuse_project_ycmd_server = 1
+```
+
+
 ### The `g:ycm_rls_binary_path` and `g:ycm_rustc_binary_path` options
 
 YCM no longer uses RLS for rust, and these options are therefore no longer
